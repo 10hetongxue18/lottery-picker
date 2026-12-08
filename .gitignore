@@ -4,3 +4,4 @@ data/draws.json
 *.log
 .DS_Store
 .server.pid
+.gh-config/
