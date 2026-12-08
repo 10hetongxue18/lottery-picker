@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>彩票模拟机选器 · 双色球 / 大乐透</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --card: rgba(255, 255, 255, .055);
+    --card-border: rgba(255, 255, 255, .09);
+    --text: #e8edf7;
+    --muted: #8b98b4;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --accent: #a78bfa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background:
+      radial-gradient(1100px 560px at 15% -10%, #1b2450 0%, transparent 60%),
+      radial-gradient(900px 480px at 100% -5%, #2a1538 0%, transparent 55%),
+      var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 34px 16px 70px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 26px; }
+  header h1 { font-size: 30px; letter-spacing: .5px; }
+  header p { color: var(--muted); margin-top: 8px; font-size: 14px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    padding: 22px 24px;
+    margin-bottom: 20px;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 18px; gap: 12px;
+  }
+  .card-head h2 { font-size: 17px; font-weight: 600; }
+  .meta { color: var(--muted); font-size: 13px; }
+
+  /* 玩法切换 */
+  .tabs {
+    display: inline-flex; gap: 6px; padding: 5px;
+    background: rgba(0,0,0,.25); border-radius: 12px; margin-bottom: 12px;
+  }
+  .tab {
+    border: 0; background: transparent; color: var(--muted);
+    padding: 9px 22px; border-radius: 9px; font-size: 15px;
+    cursor: pointer; transition: .2s; font-weight: 600;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { background: linear-gradient(135deg, #6d5efc, #9d6bf7); color: #fff; box-shadow: 0 6px 18px rgba(109,94,252,.35); }
+  .rule { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+
+  /* 设置区 */
+  .settings { display: flex; flex-wrap: wrap; align-items: center; gap: 28px; margin-bottom: 20px; }
+  .field { display: flex; align-items: center; gap: 12px; }
+  .field label { font-size: 14px; color: var(--muted); }
+  .stepper { display: inline-flex; align-items: center; border: 1px solid var(--card-border); border-radius: 10px; overflow: hidden; }
+  .stepper button {
+    width: 34px; height: 34px; border: 0; background: rgba(255,255,255,.06);
+    color: var(--text); font-size: 18px; cursor: pointer;
+  }
+  .stepper button:hover { background: rgba(255,255,255,.14); }
+  .stepper input {
+    width: 56px; height: 34px; border: 0; text-align: center;
+    background: transparent; color: var(--text); font-size: 15px; outline: none;
+    -moz-appearance: textfield;
+  }
+  .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; color: var(--muted); }
+  .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .switch-track {
+    width: 40px; height: 22px; border-radius: 22px; background: rgba(255,255,255,.18);
+    position: relative; transition: .2s;
+  }
+  .switch-track::after {
+    content: ""; position: absolute; width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; top: 3px; left: 3px; transition: .2s;
+  }
+  .switch input:checked + .switch-track { background: var(--accent); }
+  .switch input:checked + .switch-track::after { transform: translateX(18px); }
+
+  /* 按钮 */
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn {
+    border: 1px solid var(--card-border); background: rgba(255,255,255,.06);
+    color: var(--text); padding: 10px 18px; border-radius: 10px; font-size: 14px;
+    cursor: pointer; transition: .18s; font-weight: 500;
+  }
+  .btn:hover { background: rgba(255,255,255,.13); transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.primary { background: linear-gradient(135deg, #ef4444, #d81b60); border-color: transparent; box-shadow: 0 6px 18px rgba(239,68,68,.3); }
+  .btn.primary:hover { box-shadow: 0 8px 24px rgba(239,68,68,.45); }
+  .btn.ghost { color: var(--muted); background: transparent; }
+  .link-btn { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 13px; }
+  .link-btn:hover { color: var(--red); }
+
+  /* 结果 */
+  .result-list { display: flex; flex-direction: column; gap: 12px; }
+  .ticket {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+    padding: 12px 14px; border-radius: 12px; background: rgba(0,0,0,.18);
+    border: 1px solid rgba(255,255,255,.05);
+  }
+  .ticket-no { color: var(--muted); font-size: 12px; width: 40px; flex-shrink: 0; }
+  .ball {
+    width: 40px; height: 40px; border-radius: 50%; display: inline-flex;
+    align-items: center; justify-content: center; font-weight: 700; font-size: 16px;
+    color: #fff; box-shadow: inset 0 -3px 6px rgba(0,0,0,.25), 0 3px 8px rgba(0,0,0,.3);
+    animation: pop .35s backwards cubic-bezier(.2,1.4,.4,1);
+  }
+  .ball.red { background: radial-gradient(circle at 30% 25%, #ff8a8a, #e11d1d 70%); }
+  .ball.blue { background: radial-gradient(circle at 30% 25%, #7cc0ff, #1558c8 70%); }
+  .sep { color: var(--muted); margin: 0 4px; font-weight: 700; }
+  @keyframes pop { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .empty { color: var(--muted); text-align: center; padding: 30px 0; font-size: 14px; }
+
+  /* 统计 */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .stat-box { background: rgba(0,0,0,.18); border-radius: 12px; padding: 14px; text-align: center; }
+  .stat-box .num { font-size: 24px; font-weight: 700; color: var(--accent); }
+  .stat-box .lbl { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .freq { grid-column: 1 / -1; background: rgba(0,0,0,.18); border-radius: 12px; padding: 14px 16px; }
+  .freq h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 10px; }
+  .freq-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .freq-row:last-child { margin-bottom: 0; }
+  .freq-tag { font-size: 12px; padding: 3px 9px; border-radius: 20px; }
+  .freq-tag.main { background: rgba(239,68,68,.15); color: #ff9a9a; }
+  .freq-tag.extra { background: rgba(59,130,246,.15); color: #93c5fd; }
+
+  /* 历史 */
+  .history-list { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; }
+  .history-item {
+    display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+    border-radius: 10px; background: rgba(0,0,0,.15); font-size: 13px;
+  }
+  .history-item .h-type { font-weight: 600; color: var(--accent); width: 52px; flex-shrink: 0; }
+  .history-item .h-time { color: var(--muted); width: 140px; flex-shrink: 0; }
+  .history-item .h-preview { flex: 1; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .history-item .h-del {
+    border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px;
+  }
+  .history-item .h-del:hover { color: var(--red); }
+
+  /* 提示 */
+  .toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #1e293b; color: #fff; padding: 11px 22px; border-radius: 10px;
+    font-size: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.4);
+    opacity: 0; pointer-events: none; transition: .25s; z-index: 99;
+    border: 1px solid var(--card-border);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.error { background: #7f1d1d; }
+
+  /* 数据服务状态 */
+  .svc-bar { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+  .dot.on { background: var(--accent); }
+  .dot.off { background: var(--red); }
+
+  /* 真实开奖记录 */
+  .draw-list { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; }
+  .draw-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.15); }
+  .draw-issue { width: 74px; flex-shrink: 0; font-size: 12px; color: var(--muted); }
+  .draw-date { width: 86px; flex-shrink: 0; font-size: 12px; color: var(--muted); }
+  .draw-row .ball { width: 32px; height: 32px; font-size: 13px; animation: none; }
+  .check-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; font-size: 13px; }
+  .check-pill { padding: 4px 10px; border-radius: 20px; background: rgba(167,139,250,.15); color: var(--accent); }
+  .check-pill.win { background: rgba(239,68,68,.18); color: #ff9a9a; }
+
+  /* AI 分析面板 */
+  .ai-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 16px; }
+  .ai-controls label { font-size: 13px; color: var(--muted); }
+  .ai-controls select, .ai-controls input[type="number"] {
+    background: rgba(0,0,0,.25); color: var(--text); border: 1px solid var(--card-border);
+    border-radius: 8px; padding: 7px 10px; font-size: 13px; outline: none;
+  }
+  .ai-controls select { cursor: pointer; }
+  .ai-source { font-size: 12px; color: var(--muted); }
+  .ai-report {
+    white-space: pre-wrap; font-size: 13px; line-height: 1.8; color: #cbd5e1;
+    background: rgba(0,0,0,.18); border-radius: 12px; padding: 16px 18px;
+    max-height: 340px; overflow-y: auto;
+  }
+  .ai-disclaimer {
+    margin-top: 12px; padding: 10px 14px; border-radius: 10px;
+    background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.25);
+    color: #ff9a9a; font-size: 12px; line-height: 1.6;
+  }
+  .ai-tickets { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .ai-empty { color: var(--muted); text-align: center; padding: 22px 0; font-size: 13px; }
+
+  @media (max-width: 600px) {
+    .card { padding: 18px; }
+    .settings { gap: 16px; }
+    .history-item .h-time { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎱 彩票模拟机选器</h1>
+    <p>双色球 / 大乐透 · 随机选号 · 真实开奖数据 · 本机记录</p>
+  </header>
+  <div class="svc-bar" id="service-status"><span class="dot"></span>正在检测数据服务…</div>
+
+  <!-- ============ 控制面板 ============ -->
+  <section class="card">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-type="ssq" role="tab">双色球</button>
+      <button class="tab" data-type="dlt" role="tab">大乐透</button>
+    </div>
+    <p class="rule" id="rule-desc">红球 1-33 选 6 · 蓝球 1-16 选 1</p>
+
+    <div class="settings">
+      <div class="field">
+        <label for="count">生成注数</label>
+        <div class="stepper">
+          <button type="button" id="minus" aria-label="减少">−</button>
+          <input type="number" id="count" min="1" max="50" value="5">
+          <button type="button" id="plus" aria-label="增加">+</button>
+        </div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="unique" checked>
+        <span class="switch-track"></span>
+        <span>本批次号码组合不重复</span>
+      </label>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="generate">🎲 开始机选</button>
+      <button class="btn" id="copy">📋 复制号码</button>
+      <button class="btn" id="export">💾 导出文本</button>
+      <button class="btn" id="check">🔍 校验中奖</button>
+      <button class="btn ghost" id="clear">清空结果</button>
+    </div>
+  </section>
+
+  <!-- ============ 本次结果 ============ -->
+  <section class="card">
+    <div class="card-head">
+      <h2>本次机选</h2>
+      <span class="meta" id="result-meta"></span>
+    </div>
+    <div id="result-list" class="result-list">
+      <div class="empty">点击「开始机选」生成号码</div>
+    </div>
+    <div id="check-summary" class="check-summary"></div>
+  </section>
+
+  <!-- ============ 真实开奖 ============ -->
+  <section class="card">
+    <div class="card-head">
+      <h2>真实开奖记录</h2>
+      <span class="meta" id="draw-meta"></span>
+    </div>
+    <div id="draw-list" class="draw-list">
+      <div class="empty">正在加载开奖数据…</div>
+    </div>
+  </section>
+
+  <!-- ============ AI 分析 ============ -->
+  <section class="card">
+    <div class="card-head">
+      <h2>AI 走势解读与策略选号</h2>
+      <span class="meta" id="ai-meta"></span>
+    </div>
+    <div class="ai-controls">
+      <label>选号策略
+        <select id="ai-strategy">
+          <option value="balanced">冷热均衡</option>
+          <option value="hot">热号优先</option>
+          <option value="cold">冷号补遗</option>
+          <option value="avoid-last">避开上期</option>
+        </select>
+      </label>
+      <label>生成注数
+        <input type="number" id="ai-count" min="1" max="20" value="5" style="width:64px">
+      </label>
+      <button class="btn" id="ai-analyze">✨ 开始分析</button>
+      <span class="ai-source" id="ai-source"></span>
+    </div>
+    <div id="ai-report" class="ai-report"><div class="ai-empty">点击「开始分析」生成走势解读与策略号码</div></div>
+    <div id="ai-tickets" class="ai-tickets"></div>
+    <div class="ai-disclaimer">
+      提示：彩票每次开奖均为独立随机事件，历史数据无法预测未来结果。本功能基于历史统计做娱乐化选号，不提高中奖概率，请勿用于非理性投注。
+    </div>
+  </section>
+
+  <!-- ============ 历史与统计 ============ -->
+  <section class="card">
+    <div class="card-head">
+      <h2>历史记录与统计</h2>
+      <button class="link-btn" id="clear-history">清空历史</button>
+    </div>
+    <div id="stats" class="stats"></div>
+    <div id="history-list" class="history-list"></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+ * 配置层 —— 彩票规则集中定义，新增玩法只需在此添加一项
+ * ============================================================ */
+const LOTTERY_CONFIG = {
+  ssq: {
+    name: '双色球',
+    main: { label: '红球', min: 1, max: 33, count: 6, theme: 'red' },
+    extra: { label: '蓝球', min: 1, max: 16, count: 1, theme: 'blue' },
+    desc: '红球 1-33 选 6 · 蓝球 1-16 选 1'
+  },
+  dlt: {
+    name: '大乐透',
+    main: { label: '前区', min: 1, max: 35, count: 5, theme: 'red' },
+    extra: { label: '后区', min: 1, max: 12, count: 2, theme: 'blue' },
+    desc: '前区 1-35 选 5 · 后区 1-12 选 2'
+  }
+};
+
+const HISTORY_KEY = 'lottery-picker-history-v1';
+const MAX_HISTORY = 100;
+let apiReady = false;
+let latestDraw = null;
+
+/* ============================================================
+ * 工具层
+ * ============================================================ */
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, '0');
+
+function formatTime(ts) {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+/** Fisher-Yates 部分洗牌：从 [min,max] 中不放回抽取 count 个，升序返回 */
+function sample(min, max, count) {
+  const pool = [];
+  for (let i = min; i <= max; i++) pool.push(i);
+  for (let i = 0; i < count; i++) {
+    const j = i + Math.floor(Math.random() * (pool.length - i));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, count).sort((a, b) => a - b);
+}
+
+function ticketKey(t) {
+  return t.main.join(',') + '|' + t.extra.join(',');
+}
+
+let toastTimer = null;
+function showToast(msg, isError = false) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (isError ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 2200);
+}
+
+/* ============================================================
+ * 服务层 —— 机选生成
+ * ============================================================ */
+function generateTicket(typeKey) {
+  const cfg = LOTTERY_CONFIG[typeKey];
+  return {
+    main: sample(cfg.main.min, cfg.main.max, cfg.main.count),
+    extra: sample(cfg.extra.min, cfg.extra.max, cfg.extra.count)
+  };
+}
+
+function generateBatch(typeKey, count, unique) {
+  const seen = new Set();
+  const tickets = [];
+  let guard = 0;
+  const maxGuard = count * 200;
+  while (tickets.length < count && guard++ < maxGuard) {
+    const t = generateTicket(typeKey);
+    const key = ticketKey(t);
+    if (unique) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+    }
+    tickets.push(t);
+  }
+  return tickets;
+}
+
+/* ============================================================
+ * 服务层 —— 本地存储
+ * ============================================================ */
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    const data = raw ? JSON.parse(raw) : [];
+    return Array.isArray(data) ? data : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveHistory(history) {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+  } catch (e) {
+    showToast('本地存储不可用，历史记录仅在本次会话有效', true);
+  }
+}
+
+/* ============================================================
+ * 渲染层
+ * ============================================================ */
+let currentType = 'ssq';
+let currentTickets = [];
+let currentTime = 0;
+
+function renderBalls(numbers, theme, delayBase) {
+  return numbers.map((n, i) =>
+    `<span class="ball ${theme}" style="animation-delay:${delayBase + i * 30}ms">${pad(n)}</span>`
+  ).join('');
+}
+
+function renderResults() {
+  const list = $('result-list');
+  if (!currentTickets.length) {
+    list.innerHTML = '<div class="empty">点击「开始机选」生成号码</div>';
+    $('result-meta').textContent = '';
+    return;
+  }
+  const cfg = LOTTERY_CONFIG[currentType];
+  list.innerHTML = currentTickets.map((t, idx) => `
+    <div class="ticket">
+      <span class="ticket-no">第${idx + 1}注</span>
+      ${renderBalls(t.main, cfg.main.theme, idx * 60)}
+      <span class="sep">+</span>
+      ${renderBalls(t.extra, cfg.extra.theme, idx * 60 + t.main.length * 30)}
+    </div>
+  `).join('');
+  $('result-meta').textContent = `${cfg.name} · ${currentTickets.length} 注 · ${formatTime(currentTime)}`;
+}
+
+function renderStats() {
+  const history = loadHistory();
+  const batches = history.filter(b => b.type === currentType);
+  let total = 0;
+  const mainFreq = {}, extraFreq = {};
+  batches.forEach(b => b.tickets.forEach(t => {
+    total++;
+    t.main.forEach(n => mainFreq[n] = (mainFreq[n] || 0) + 1);
+    t.extra.forEach(n => extraFreq[n] = (extraFreq[n] || 0) + 1);
+  }));
+  const topMain = Object.entries(mainFreq).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 8);
+  const topExtra = Object.entries(extraFreq).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 6);
+
+  const cfg = LOTTERY_CONFIG[currentType];
+  $('stats').innerHTML = `
+    <div class="stat-box"><div class="num">${batches.length}</div><div class="lbl">生成批次</div></div>
+    <div class="stat-box"><div class="num">${total}</div><div class="lbl">累计注数</div></div>
+    <div class="freq">
+      <h3>${cfg.name}历史号码热度（按出现次数排序）</h3>
+      <div class="freq-row"><span class="lbl" style="width:38px;flex-shrink:0">${cfg.main.label}</span>${
+        topMain.length
+          ? topMain.map(([n, c]) => `<span class="freq-tag main">${pad(n)} ×${c}</span>`).join('')
+          : '<span class="lbl">暂无数据</span>'
+      }</div>
+      <div class="freq-row"><span class="lbl" style="width:38px;flex-shrink:0">${cfg.extra.label}</span>${
+        topExtra.length
+          ? topExtra.map(([n, c]) => `<span class="freq-tag extra">${pad(n)} ×${c}</span>`).join('')
+          : '<span class="lbl">暂无数据</span>'
+      }</div>
+    </div>
+  `;
+}
+
+function renderHistory() {
+  const history = loadHistory();
+  const box = $('history-list');
+  if (!history.length) {
+    box.innerHTML = '<div class="empty">暂无历史记录，生成号码后自动保存</div>';
+    return;
+  }
+  box.innerHTML = history.slice().reverse().map(b => {
+    const cfg = LOTTERY_CONFIG[b.type] || LOTTERY_CONFIG.ssq;
+    const preview = b.tickets.slice(0, 2).map(t =>
+      `${t.main.join(' ')} + ${t.extra.join(' ')}`
+    ).join('　');
+    return `<div class="history-item">
+      <span class="h-type">${cfg.name}</span>
+      <span class="h-time">${formatTime(b.time)}</span>
+      <span class="h-preview">${preview}${b.tickets.length > 2 ? ' …' : ''}</span>
+      <span class="lbl">${b.tickets.length}注</span>
+      <button class="h-del" data-id="${b.id}" title="删除此条">×</button>
+    </div>`;
+  }).join('');
+}
+
+/* ============================================================
+ * 格式化输出（复制 / 导出）
+ * ============================================================ */
+function formatCopy() {
+  const cfg = LOTTERY_CONFIG[currentType];
+  const lines = [`【${cfg.name}】机选结果 · ${formatTime(currentTime)}`];
+  currentTickets.forEach((t, i) => {
+    lines.push(`第${i + 1}注：${t.main.join(' ')} + ${t.extra.join(' ')}`);
+  });
+  return lines.join('\n');
+}
+
+function formatExport() {
+  const cfg = LOTTERY_CONFIG[currentType];
+  const lines = [
+    `${cfg.name} 机选结果`,
+    `生成时间：${formatTime(currentTime)}`,
+    `规则：${cfg.desc}`,
+    `共 ${currentTickets.length} 注`,
+    ''
+  ];
+  currentTickets.forEach((t, i) => {
+    lines.push(`${String(i + 1).padStart(2, '0')}.  ${t.main.join('  ')}  |  ${t.extra.join('  ')}`);
+  });
+  return lines.join('\n');
+}
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) { /* 降级到 execCommand */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+/* ============================================================
+ * 事件层
+ * ============================================================ */
+function readCount() {
+  let n = parseInt($('count').value, 10);
+  if (isNaN(n) || n < 1) n = 1;
+  if (n > 50) n = 50;
+  $('count').value = n;
+  return n;
+}
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentType = tab.dataset.type;
+    $('rule-desc').textContent = LOTTERY_CONFIG[currentType].desc;
+    currentTickets = [];
+    latestDraw = null;
+    $('check-summary').innerHTML = '';
+    $('ai-report').innerHTML = '<div class="ai-empty">点击「开始分析」生成走势解读与策略号码</div>';
+    $('ai-tickets').innerHTML = '';
+    $('ai-meta').textContent = '';
+    $('ai-source').textContent = '';
+    renderResults();
+    renderStats();
+    loadDraws();
+  });
+});
+
+$('minus').addEventListener('click', () => { $('count').value = Math.max(1, readCount() - 1); });
+$('plus').addEventListener('click', () => { $('count').value = Math.min(50, readCount() + 1); });
+$('count').addEventListener('change', readCount);
+
+$('generate').addEventListener('click', () => {
+  const count = readCount();
+  const unique = $('unique').checked;
+  currentTickets = generateBatch(currentType, count, unique);
+  currentTime = Date.now();
+
+  const history = loadHistory();
+  history.push({ id: currentTime + '-' + Math.random().toString(36).slice(2, 7), type: currentType, time: currentTime, tickets: currentTickets });
+  if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
+  saveHistory(history);
+
+  renderResults();
+  renderStats();
+  renderHistory();
+  showToast(`已生成 ${currentTickets.length} 注${LOTTERY_CONFIG[currentType].name}号码`);
+});
+
+$('copy').addEventListener('click', async () => {
+  if (!currentTickets.length) return showToast('请先生成号码', true);
+  const ok = await copyText(formatCopy());
+  showToast(ok ? '号码已复制到剪贴板' : '复制失败，请手动选择文本', !ok);
+});
+
+$('export').addEventListener('click', () => {
+  if (!currentTickets.length) return showToast('请先生成号码', true);
+  try {
+    const blob = new Blob(['\ufeff' + formatExport()], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${LOTTERY_CONFIG[currentType].name}机选_${formatTime(currentTime).replace(/[-: ]/g, '')}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('号码已导出为文本文件');
+  } catch (e) {
+    showToast('导出失败，请换用浏览器打开', true);
+  }
+});
+
+$('clear').addEventListener('click', () => {
+  currentTickets = [];
+  renderResults();
+});
+
+$('clear-history').addEventListener('click', () => {
+  if (!loadHistory().length) return showToast('暂无历史记录');
+  if (!confirm('确定清空全部历史记录吗？此操作不可恢复。')) return;
+  saveHistory([]);
+  renderStats();
+  renderHistory();
+  showToast('历史记录已清空');
+});
+
+$('history-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('.h-del');
+  if (!btn) return;
+  const history = loadHistory().filter(b => String(b.id) !== btn.dataset.id);
+  saveHistory(history);
+  renderStats();
+  renderHistory();
+  showToast('已删除该条记录');
+});
+
+/* ============================================================
+ * 真实数据层 —— 后端未启动时优雅降级，机选功能不受影响
+ * ============================================================ */
+function setServiceStatus(ok) {
+  $('service-status').innerHTML =
+    `<span class="dot ${ok ? 'on' : 'off'}"></span>${ok ? '数据服务已连接' : '数据服务未连接 · 机选功能仍可用'}`;
+}
+
+async function apiGet(path) {
+  const res = await fetch(path, { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+
+async function loadDraws() {
+  const box = $('draw-list');
+  try {
+    const data = await apiGet(`/api/draws?type=${currentType}&limit=10`);
+    apiReady = true;
+    setServiceStatus(true);
+    if (!data.draws.length) {
+      box.innerHTML = '<div class="empty">暂无开奖数据，稍后会自动同步</div>';
+      return;
+    }
+    latestDraw = data.draws[0];
+    const cfg = LOTTERY_CONFIG[currentType];
+    box.innerHTML = data.draws.map(d => `
+      <div class="draw-row">
+        <span class="draw-issue">第${d.issue}期</span>
+        <span class="draw-date">${d.date}</span>
+        ${d.main.map(n => `<span class="ball ${cfg.main.theme}">${pad(n)}</span>`).join('')}
+        <span class="sep">+</span>
+        ${d.extra.map(n => `<span class="ball ${cfg.extra.theme}">${pad(n)}</span>`).join('')}
+      </div>`).join('');
+    $('draw-meta').textContent = `共 ${data.total} 期 · ${data.syncedAt ? formatTime(new Date(data.syncedAt).getTime()) : '尚未同步'}`;
+  } catch (e) {
+    apiReady = false;
+    latestDraw = null;
+    setServiceStatus(false);
+    box.innerHTML = '<div class="empty">数据服务未启动。运行 <code>node server.js</code> 后访问 http://localhost:3000</div>';
+    $('draw-meta').textContent = '';
+  }
+}
+
+async function checkWin() {
+  if (!currentTickets.length) return showToast('请先生成号码', true);
+  if (!apiReady) return showToast('数据服务未连接，无法校验', true);
+  try {
+    const res = await fetch('/api/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: currentType, tickets: currentTickets })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error ? data.error.message : '请求失败');
+    const winCount = data.results.filter(r => r.level > 0).length;
+    $('check-summary').innerHTML =
+      `<span class="check-pill">核对第 ${data.issue} 期</span>` +
+      `<span class="check-pill ${winCount ? 'win' : ''}">中奖 ${winCount} / ${data.results.length} 注</span>` +
+      data.results.map((r, i) =>
+        `<span class="check-pill ${r.level > 0 ? 'win' : ''}">第${i + 1}注 ${r.name}（${r.matched.main}+${r.matched.extra}）</span>`
+      ).join('');
+    showToast(winCount ? `恭喜！中奖 ${winCount} 注` : '本次未中奖');
+  } catch (e) {
+    showToast('校验失败：' + e.message, true);
+  }
+}
+
+$('check').addEventListener('click', checkWin);
+
+/* ============================================================
+ * AI 分析
+ * ============================================================ */
+async function runAiAnalyze() {
+  const btn = $('ai-analyze');
+  const strategy = $('ai-strategy').value;
+  let count = parseInt($('ai-count').value, 10);
+  if (isNaN(count) || count < 1) count = 1;
+  if (count > 20) count = 20;
+  $('ai-count').value = count;
+
+  btn.disabled = true;
+  btn.textContent = '分析中…';
+  $('ai-report').innerHTML = '<div class="ai-empty">正在分析历史数据，请稍候…</div>';
+  $('ai-tickets').innerHTML = '';
+  $('ai-meta').textContent = '';
+  $('ai-source').textContent = '';
+
+  try {
+    const res = await fetch('/api/ai/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: currentType, strategy, count })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error ? data.error.message : '请求失败');
+
+    $('ai-report').textContent = data.report;
+    $('ai-source').textContent = data.source === 'ai'
+      ? `来源：AI 模型 · ${data.strategyLabel}`
+      : `来源：本地统计${data.degradedReason ? '（' + data.degradedReason + '）' : ''}`;
+    $('ai-meta').textContent = `${LOTTERY_CONFIG[currentType].name} · 基于 ${data.statsSnapshot.drawCount} 期 · ${count} 注`;
+
+    const cfg = LOTTERY_CONFIG[currentType];
+    $('ai-tickets').innerHTML = data.tickets.map((t, i) => `
+      <div class="ticket">
+        <span class="ticket-no">第${i + 1}注</span>
+        ${t.main.map(n => `<span class="ball ${cfg.main.theme}">${pad(n)}</span>`).join('')}
+        <span class="sep">+</span>
+        ${t.extra.map(n => `<span class="ball ${cfg.extra.theme}">${pad(n)}</span>`).join('')}
+      </div>`).join('');
+  } catch (e) {
+    $('ai-report').innerHTML = `<div class="ai-empty">分析失败：${e.message}</div>`;
+    showToast('AI 分析失败：' + e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ 开始分析';
+  }
+}
+
+$('ai-analyze').addEventListener('click', runAiAnalyze);
+
+/* ============================================================
+ * 初始化
+ * ============================================================ */
+renderResults();
+renderStats();
+renderHistory();
+loadDraws();
+</script>
+</body>
+</html>

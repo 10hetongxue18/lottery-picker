@@ -1,0 +1,6 @@
+node_modules/
+data/draws.json
+.env
+*.log
+.DS_Store
+.server.pid
