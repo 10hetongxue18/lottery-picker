@@ -193,6 +193,12 @@
     background: rgba(0,0,0,.18); border-radius: 12px; padding: 16px 18px;
     max-height: 340px; overflow-y: auto;
   }
+  .ai-report strong { color: #f1f5f9; font-weight: 500; }
+  .ai-report p { margin: 0 0 8px; }
+  .ai-report p:last-child { margin-bottom: 0; }
+  .ai-report ul { margin: 4px 0 10px; padding-left: 20px; }
+  .ai-report li { margin: 2px 0; }
+  .ai-report h4 { margin: 10px 0 4px; font-size: 13px; font-weight: 500; color: #fff; }
   .ai-disclaimer {
     margin-top: 12px; padding: 10px 14px; border-radius: 10px;
     background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.25);
@@ -728,6 +734,35 @@ $('check').addEventListener('click', checkWin);
 /* ============================================================
  * AI 分析
  * ============================================================ */
+/* 轻量 Markdown 渲染：加粗、列表、小标题，零依赖 */
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function renderMarkdown(src) {
+  const lines = String(src).split(/\r?\n/);
+  const out = [];
+  let listOpen = false;
+  const closeList = () => { if (listOpen) { out.push('</ul>'); listOpen = false; } };
+  const inline = t => escapeHtml(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (/^[-*]\s+/.test(line)) {
+      if (!listOpen) { out.push('<ul>'); listOpen = true; }
+      out.push(`<li>${inline(line.replace(/^[-*]\s+/, ''))}</li>`);
+    } else if (/^#{2,4}\s+/.test(line)) {
+      closeList();
+      out.push(`<h4>${inline(line.replace(/^#{2,4}\s+/, ''))}</h4>`);
+    } else if (!line) {
+      closeList();
+    } else {
+      closeList();
+      out.push(`<p>${inline(line)}</p>`);
+    }
+  }
+  closeList();
+  return out.join('');
+}
+
 async function runAiAnalyze() {
   const btn = $('ai-analyze');
   const strategy = $('ai-strategy').value;
@@ -752,7 +787,7 @@ async function runAiAnalyze() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error ? data.error.message : '请求失败');
 
-    $('ai-report').textContent = data.report;
+    $('ai-report').innerHTML = renderMarkdown(data.report);
     $('ai-source').textContent = data.source === 'ai'
       ? `来源：AI 模型 · ${data.strategyLabel}`
       : `来源：本地统计${data.degradedReason ? '（' + data.degradedReason + '）' : ''}`;
